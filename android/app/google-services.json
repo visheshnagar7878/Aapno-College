@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "130942354065",
+    "project_id": "aapno-college7878",
+    "storage_bucket": "aapno-college7878.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:130942354065:android:d06534dbfa589937077530",
+        "android_client_info": {
+          "package_name": "com.example.aapno_college"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA35UWftDKziSUYo1uNoAe2jBmtg867D54"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,30 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "aapno-college7878",
+          "appId": "1:130942354065:android:d06534dbfa589937077530",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "aapno-college7878",
+          "configurations": {
+            "android": "1:130942354065:android:d06534dbfa589937077530",
+            "ios": "1:130942354065:ios:d7797998908f9c35077530",
+            "macos": "1:130942354065:ios:d7797998908f9c35077530",
+            "web": "1:130942354065:web:5c314359da12f160077530"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "asia-south1",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

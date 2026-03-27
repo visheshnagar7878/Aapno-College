@@ -1,0 +1,188 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ✅ Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+    
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    
+    function isRole(role) {
+      return isAuthenticated() && getUserData().role == role;
+    }
+    
+    function isStudent() {
+      return isRole('student');
+    }
+    
+    function isAuthority() {
+      return isRole('authority');
+    }
+    
+    function isModerator() {
+      return isRole('moderator');
+    }
+    
+    function isAuthorityOrModerator() {
+      return isAuthority() || isModerator();
+    }
+    
+    function isValidUserData() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'department', 'college', 'profilePicture']) &&
+             data.uid is string &&
+             data.name is string &&
+             data.email is string &&
+             data.role is string &&
+             data.department is string &&
+             data.college is string &&
+             data.profilePicture is string &&
+             data.name.size() >= 2 &&
+             data.name.size() <= 50 &&
+             data.role in ['student', 'authority', 'moderator'] &&
+             data.department in ['Computer Science', 'Information Technology', 'Electronics & Communication', 
+                               'Mechanical Engineering', 'Civil Engineering', 'Electrical Engineering',
+                               'Chemical Engineering', 'Biotechnology', 'Business Administration',
+                               'Commerce', 'Arts & Humanities', 'Science', 'Mathematics', 'Physics', 'Chemistry', 'Other'];
+    }
+
+    // ✅ Users Collection Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                   isOwner(userId) &&
+                   request.auth.uid == resource.id &&
+                   isValidUserData() &&
+                   request.resource.data.uid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                   isOwner(userId) &&
+                   isValidUserData() &&
+                   request.resource.data.uid == resource.data.uid &&
+                   request.resource.data.role == resource.data.role &&
+                   request.resource.data.name == resource.data.name;
+      allow delete: if isAuthority();
+    }
+
+    // ✅ Username Collection
+    match /usernames/{username} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                   request.resource.data.keys().hasAll(['uid', 'createdAt']) &&
+                   request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAuthority();
+    }
+
+    // ✅ Posts Collection Rules (FIXED FOR AUTHORITY POSTS)
+    match /posts/{postId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                   (isStudent() || isAuthority()) && // ✅ FIXED: Allow authority to create posts
+                   request.resource.data.authorId == request.auth.uid &&
+                   request.resource.data.keys().hasAll(['authorId', 'authorName', 'content', 'timestamp']) &&
+                   request.resource.data.content is string &&
+                   request.resource.data.content.size() > 0;
+      allow update: if isAuthenticated() &&
+                   (resource.data.authorId == request.auth.uid || isAuthorityOrModerator()) &&
+                   request.resource.data.authorId == resource.data.authorId;
+      allow delete: if isAuthenticated() &&
+                   (resource.data.authorId == request.auth.uid || isAuthority());
+      
+      // ✅ POST VOTES SUBCOLLECTION
+      match /votes/{voteId} {
+        allow read: if isAuthenticated();
+        allow write: if isAuthenticated() && 
+                     isOwner(voteId) &&
+                     (isStudent() || isAuthority());
+      }
+      
+      // ✅ POST COMMENTS SUBCOLLECTION  
+      match /comments/{commentId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() &&
+                     request.resource.data.authorId == request.auth.uid &&
+                     (isStudent() || isAuthority()) &&
+                     request.resource.data.keys().hasAll(['authorId', 'authorName', 'content', 'createdAt']) &&
+                     request.resource.data.content is string &&
+                     request.resource.data.content.size() > 0;
+        allow update: if isAuthenticated() &&
+                     (resource.data.authorId == request.auth.uid || isAuthorityOrModerator());
+        allow delete: if isAuthenticated() &&
+                     (resource.data.authorId == request.auth.uid || isAuthority());
+        
+        // ✅ COMMENT LIKES SUBCOLLECTION
+        match /likes/{likeId} {
+          allow read: if isAuthenticated();
+          allow write: if isAuthenticated() && 
+                       isOwner(likeId) &&
+                       (isStudent() || isAuthority());
+        }
+      }
+    }
+
+    // ✅ News Collection Rules
+    match /news/{newsId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthority() &&
+                   request.resource.data.authorId == request.auth.uid &&
+                   request.resource.data.keys().hasAll(['authorId', 'authorName', 'title', 'content', 'createdAt']) &&
+                   request.resource.data.title is string &&
+                   request.resource.data.content is string &&
+                   request.resource.data.title.size() > 0 &&
+                   request.resource.data.content.size() > 0;
+      allow update: if isAuthority();
+      allow delete: if isAuthority();
+    }
+
+    // ✅ Notifications Collection 
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated();
+      allow create: if false; // App reads from posts/news directly
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ✅ FCM Tokens Collection
+    match /fcmTokens/{tokenId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // ✅ Departments Collection
+    match /departments/{departmentId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthority();
+    }
+
+    // ✅ College Settings/Config
+    match /config/{configId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthority();
+    }
+
+    // ✅ Analytics/Logs
+    match /analytics/{document=**} {
+      allow read, write: if isAuthority();
+    }
+
+    // ✅ Reports Collection
+    match /reports/{reportId} {
+      allow read: if isAuthorityOrModerator();
+      allow create: if isAuthenticated() &&
+                   request.resource.data.reporterId == request.auth.uid;
+      allow update, delete: if isAuthority();
+    }
+
+    // ✅ Default deny rule
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
